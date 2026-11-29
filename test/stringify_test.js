@@ -80,6 +80,17 @@ suite('ICAL.stringify', function() {
       delete ICAL.design.defaultSet.property.custom;
     });
 
+    test('explicit value type is escaped as a parameter', function() {
+      let src = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\n' +
+        'X-A;VALUE="text:z^nORGANIZER:mailto:evil@example.com^nX-B":hello\r\n' +
+        'END:VEVENT\r\nEND:VCALENDAR';
+      let component = new ICAL.Component(ICAL.parse(src));
+      let serialized = component.toString();
+
+      assert.notInclude(serialized, '\nORGANIZER:mailto:evil@example.com');
+      assert.deepEqual(ICAL.parse(serialized), ICAL.parse(src));
+    });
+
     test('property with multiple parameter values', function() {
       ICAL.design.defaultSet.property.custom = { defaultType: 'text' };
       ICAL.design.defaultSet.param.type = { multiValue: ',' };
