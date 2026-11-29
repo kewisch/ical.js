@@ -91,13 +91,16 @@ suite('design', function() {
       });
 
 
-      test('#fromICAL somewhat invalid', function() {
-        // Strict mode is not completely strict, it takes a lot of shortcuts in the name of
-        // performance. The functions in ICAL.design don't actually throw errors, given there is no
-        // error collector. With a working error collector we should make lenient mode the default
-        // and have strict mode be more pedantic.
-        let value = subject.fromICAL('20131210Z');
-        assert.equal(value, '2013-12-10');
+      test('#fromICAL invalid', function() {
+        assert.throws(function() {
+          subject.fromICAL('20131210Z');
+        }, /invalid date value/);
+        assert.throws(function() {
+          subject.fromICAL('wheeeeeeeeeeeeee');
+        }, /invalid date value/);
+        assert.throws(function() {
+          subject.fromICAL('20131345');
+        }, /invalid date value/);
       });
 
       test('#(un)decorate (lenient)', function() {
@@ -188,6 +191,26 @@ suite('design', function() {
         );
         ICAL.design.strict = true;
       });
+      test('#fromICAL invalid', function() {
+        for (let value of ['wheeeeeeeeeeeeee', '20131210T99XX00', '2013-12-10T12:00:00']) {
+          assert.throws(function() {
+            subject.fromICAL(value);
+          }, /invalid date-time value/);
+        }
+      });
+
+      test('#toICAL invalid', function() {
+        assert.throws(function() {
+          subject.toICAL('2013-13-45T99:XX:00');
+        }, /invalid date-time value/);
+      });
+
+      test('document parse rejects invalid date-time', function() {
+        assert.throws(function() {
+          ICAL.parse('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20131345T997700\r\nEND:VEVENT\r\nEND:VCALENDAR');
+        }, /invalid date-time value/);
+      });
+
       test('#(un)decorate (lenient)', function() {
         ICAL.design.strict = false;
         let undecorated = '2012-09-01';
@@ -286,11 +309,9 @@ suite('design', function() {
         assert.equal(value, '23:20:50');
       });
       test('#fromICAL invalid', function() {
-        let value = subject.fromICAL(
-          'whoop'
-        );
-
-        assert.equal(value, 'whoop');
+        assert.throws(function() {
+          subject.fromICAL('whoop');
+        }, /invalid time value/);
       });
 
       test('#toICAL', function() {
@@ -301,11 +322,9 @@ suite('design', function() {
         assert.equal(value, '232050');
       });
       test('#toICAL invalid', function() {
-        let value = subject.toICAL(
-          'whoop'
-        );
-
-        assert.equal(value, 'whoop');
+        assert.throws(function() {
+          subject.toICAL('whoop');
+        }, /invalid time value/);
       });
     });
 
@@ -553,13 +572,11 @@ suite('design', function() {
       });
 
       test('#fromICAL extended format', function() {
-        // RFC 6350 requires the basic format, so in strict mode the extended
-        // format keeps producing garbage rather than being rejected, for the
-        // same lack of an error collector as '#fromICAL somewhat invalid'.
-        assert.equal(
-          subject.fromICAL('1995-10-31T22:27:10Z'),
-          '1995--1-0-T1T:22::2'
-        );
+        // RFC 6350 requires the basic format, so strict mode rejects the
+        // extended format instead of reshaping it into an invalid timestamp.
+        assert.throws(function() {
+          subject.fromICAL('1995-10-31T22:27:10Z');
+        }, /invalid date-time value/);
       });
 
       test('#(to|from)ICAL extended format (lenient)', function() {
@@ -966,6 +983,18 @@ suite('design', function() {
           subject.toICAL(fromICAL),
           original
         );
+      });
+
+      test('#fromICAL invalid', function() {
+        assert.throws(function() {
+          subject.fromICAL('nonsense');
+        }, /invalid utc-offset value/);
+      });
+
+      test('#toICAL invalid', function() {
+        assert.throws(function() {
+          subject.toICAL('non:se:ns');
+        }, /invalid utc-offset value/);
       });
 
       test('#(un)decorate', function() {
