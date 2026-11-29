@@ -120,6 +120,18 @@ suite('ICAL.stringify', function() {
       assert.equal(subject.toICALString(), 'ATTENDEE;CN="X\\:":mailto:id');
     });
 
+    test('VALUE parameter cannot inject content lines', function() {
+      let input = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\n' +
+        'X-A;VALUE="text:z^nORGANIZER:mailto:evil@example.com^nX-B":hello\r\n' +
+        'END:VEVENT\r\nEND:VCALENDAR\r\n';
+      let property = ICAL.parse.property('X-A;VALUE="text:z^nORGANIZER:mailto:evil@example.com^nX-B":hello');
+      let output = ICAL.stringify.property(property, ICAL.design.defaultSet, true);
+      let componentOutput = new ICAL.Component(ICAL.parse(input)).toString();
+
+      assert.equal(output, 'X-A;VALUE="TEXT:Z^nORGANIZER:MAILTO:EVIL@EXAMPLE.COM^nX-B":hello');
+      assert.notInclude(componentOutput, '\nORGANIZER:MAILTO:EVIL@EXAMPLE.COM\n');
+    });
+
     test('rfc6868 roundtrip', function() {
       let subject = new ICAL.Property('attendee');
       let input = "caret ^ dquote \" newline \n end";
