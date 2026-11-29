@@ -1053,6 +1053,16 @@ suite('recur_iterator', function() {
     });
 
     suite('YEARLY', function() {
+      // RFC 5545 example: every 20th Monday of the year
+      testRRULE('FREQ=YEARLY;BYDAY=20MO', {
+        dtStart: '1997-05-19T09:00:00',
+        dates: [
+          '1997-05-19T09:00:00',
+          '1998-05-18T09:00:00',
+          '1999-05-17T09:00:00'
+        ]
+      });
+
       //yearly & by month with one by day
       testRRULE('FREQ=YEARLY;BYMONTH=3;BYDAY=TU', {
         dtStart: '1970-03-08T02:00:00',
