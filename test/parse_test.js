@@ -100,6 +100,75 @@ suite('parserv2', function() {
 
   suite('invalid ical', function() {
 
+    suite('collecting property errors', function() {
+      const badLine = 'ATTENDEE;X-RESPONSE-COMMENT="Away,';
+      const calendar = [
+        'BEGIN:VCALENDAR',
+        'BEGIN:VEVENT', 'UID:first', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:second', badLine,
+        'I "really" cannot make it.', 'End of my note', 'Boris":mailto:guest@example.com',
+        'SUMMARY:Still available', 'END:VEVENT',
+        'BEGIN:VEVENT', 'UID:third', 'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      test('keeps the other properties and events', function() {
+        let errors = [];
+        let component = new ICAL.Component(subject(calendar, {
+          onPropertyError(error, line) {
+            errors.push([error, line]);
+          }
+        }));
+        let events = component.getAllSubcomponents('vevent');
+        assert.deepEqual(events.map(event => event.getFirstPropertyValue('uid')),
+                         ['first', 'second', 'third']);
+        assert.deepEqual(events[1].getAllProperties().map(property => property.name),
+                         ['uid', 'summary']);
+        assert.equal(events[1].getFirstPropertyValue('summary'), 'Still available');
+        assert.lengthOf(errors, 1);
+        assert.instanceOf(errors[0][0], subject.ParserError);
+        assert.equal(errors[0][1], badLine);
+      });
+
+      test('allows the caller to abort parsing', function() {
+        assert.throws(() => subject.component(calendar, {
+          onPropertyError() { throw new Error('stop import'); }
+        }), 'stop import');
+      });
+
+      test('keeps structural failures fatal', function() {
+        let errors = [];
+        let options = { onPropertyError(error) { errors.push(error); } };
+        assert.throws(() => subject('not a component', options), subject.ParserError);
+        assert.throws(() => subject('BEGIN:VCALENDAR\nBEGIN:VEVENT\n' + badLine, options),
+                      /component began but did not end/);
+        assert.lengthOf(errors, 1);
+      });
+
+      test('does not recover malformed component boundaries', function() {
+        for (let boundary of ['BEGIN VEVENT', 'END\tVEVENT', 'BEGIN=VEVENT']) {
+          for (let previous of [[], [badLine]]) {
+            let errors = [];
+            let text = ['BEGIN:VCALENDAR', ...previous, boundary, 'END:VCALENDAR'].join('\n');
+            assert.throws(() => subject(text, {
+              onPropertyError(error, line) { errors.push(line); }
+            }), subject.ParserError);
+            assert.deepEqual(errors, previous);
+          }
+        }
+      });
+
+      test('resumes at custom and grouped properties with similar names', function() {
+        let input = [
+          'BEGIN:VCARD', 'VERSION:4.0', badLine, 'BEGIN-NOTE:one', 'END.EMAIL:a@example.com',
+          'END:VCARD'
+        ].join('\n');
+        let component = new ICAL.Component(subject(input, { onPropertyError() {} }));
+        assert.equal(component.getFirstPropertyValue('begin-note'), 'one');
+        assert.equal(component.getFirstPropertyValue('email'), 'a@example.com');
+      });
+    });
+
     test('invalid property', function() {
       let ical = 'BEGIN:VCALENDAR\n';
       // no param or value token
