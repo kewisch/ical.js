@@ -1289,6 +1289,31 @@ suite('recur_iterator', function() {
         ]
       });
 
+      //yearly, byweekNo, byDay, week 1 under a Sunday week start
+      testRRULE('FREQ=YEARLY;BYWEEKNO=1;BYDAY=SU;WKST=SU', {
+        dtStart: '2022-01-02T09:00:00',
+        max: 6,
+        dates: [
+          '2022-01-02T09:00:00',
+          '2023-01-01T09:00:00',
+          '2023-12-31T09:00:00',
+          '2024-12-29T09:00:00',
+          '2026-01-04T09:00:00',
+          '2027-01-03T09:00:00'
+        ]
+      });
+
+      //yearly, negative byweekNo, byDay, Thursday week start
+      testRRULE('FREQ=YEARLY;BYWEEKNO=-1;BYDAY=TH;WKST=TH', {
+        dtStart: '2021-12-23T09:00:00',
+        max: 3,
+        dates: [
+          '2021-12-23T09:00:00',
+          '2022-12-22T09:00:00',
+          '2023-12-28T09:00:00'
+        ]
+      });
+
       //yearly, byweekNo, byDay, week 1 starting in December
       testRRULE('FREQ=YEARLY;BYWEEKNO=1;BYDAY=MO,FR', {
         dates: [
