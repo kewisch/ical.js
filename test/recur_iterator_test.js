@@ -1061,6 +1061,17 @@ suite('recur_iterator', function() {
         ]
       });
 
+      // Every 20th Monday of the year
+      testRRULE('FREQ=YEARLY;BYDAY=20MO', {
+        dtStart: '1997-05-19T09:00:00',
+        max: 3,
+        dates: [
+          '1997-05-19T09:00:00',
+          '1998-05-18T09:00:00',
+          '1999-05-17T09:00:00'
+        ]
+      });
+
       //every monday in January, for 3 years
       testRRULE('FREQ=YEARLY;UNTIL=20150131T090000Z;BYMONTH=1;BYDAY=MO', {
         dtStart: '2012-05-01T09:00:00',
