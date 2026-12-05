@@ -302,6 +302,36 @@ suite('ICAL.Event', function() {
     });
 
     suite('RANGE=THISANDFUTURE', function() {
+      test('updating a range exception moves subsequent occurrences again', function() {
+        let exception = rangeException(1);
+        let next = rangeException(3).recurrenceId;
+        exception.startDate = exception.recurrenceId.clone();
+        exception.startDate.hour += 1;
+        subject.relateException(exception);
+        assert.equal(subject.getOccurrenceDetails(next).startDate.hour, next.hour + 1);
+
+        let update = rangeException(1);
+        update.startDate = update.recurrenceId.clone();
+        update.startDate.hour += 2;
+        subject.relateException(update);
+        assert.equal(subject.getOccurrenceDetails(next).startDate.hour, next.hour + 2);
+      });
+
+      test('replacing a range exception with a single occurrence ends its effect', function() {
+        let exception = rangeException(1);
+        exception.startDate = exception.recurrenceId.clone();
+        subject.relateException(exception);
+
+        let update = rangeException(1);
+        update.component.getFirstProperty('recurrence-id').removeParameter('range');
+        update.startDate = update.recurrenceId.clone();
+        subject.relateException(update);
+        assert.strictEqual(subject.getOccurrenceDetails(update.recurrenceId).item, update);
+
+        let next = rangeException(3).recurrenceId;
+        assert.strictEqual(subject.getOccurrenceDetails(next).item, subject);
+      });
+
       test('starts earlier ends later', function() {
         let exception = rangeException(1);
         let rid = exception.recurrenceId;
