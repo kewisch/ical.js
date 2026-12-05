@@ -332,6 +332,19 @@ export default [
     }
   },
   {
+    files: ["lib/ical/**/*.js"],
+    rules: {
+      // The generated type declarations keep relative imports as written, and
+      // TypeScript with node16/nodenext resolution needs the file extension.
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^\\.{1,2}/(?!.*\\.js$)",
+          message: "Add the .js extension to relative imports."
+        }]
+      }]
+    }
+  },
+  {
     files: ["test/**/*.js"],
     languageOptions: {
       globals: {
