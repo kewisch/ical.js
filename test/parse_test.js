@@ -100,6 +100,23 @@ suite('parserv2', function() {
 
   suite('invalid ical', function() {
 
+    test('property outside of a component', function() {
+      ['X-FOO:bar\n', 'X-FOO;A=1:bar\n', 'X-FOO;A=1\n', 'BEGIN:VEVENT\nEND:VEVENT\nX-FOO:bar\n',
+        'BEGIN:VEVENT\nEND:VEVENT\nX-FOO;A=1:bar\n'].forEach(function(ical) {
+        assert.throws(function() {
+          subject(ical);
+        }, subject.ParserError, /outside of a component/);
+      });
+    });
+
+    test('END without matching BEGIN', function() {
+      ['END:VEVENT\n', 'BEGIN:VEVENT\nEND:VEVENT\nEND:VEVENT\n'].forEach(function(ical) {
+        assert.throws(function() {
+          subject(ical);
+        }, subject.ParserError, /END without matching BEGIN/);
+      });
+    });
+
     test('invalid property', function() {
       let ical = 'BEGIN:VCALENDAR\n';
       // no param or value token
