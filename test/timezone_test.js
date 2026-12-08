@@ -467,6 +467,130 @@ END:VTIMEZONE`));
     });
   });
 
+  suite('expanding identical embedded zones', function() {
+    function calendar(offset = '+0200') {
+      return ICAL.Component.fromString([
+        'BEGIN:VCALENDAR',
+        'BEGIN:VTIMEZONE',
+        'TZID:Test/Shared',
+        'BEGIN:STANDARD',
+        'DTSTART:20001029T030000',
+        'TZOFFSETFROM:' + offset,
+        'TZOFFSETTO:+0100',
+        'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+        'END:STANDARD',
+        'BEGIN:DAYLIGHT',
+        'DTSTART:20000326T020000',
+        'TZOFFSETFROM:+0100',
+        'TZOFFSETTO:' + offset,
+        'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+        'END:DAYLIGHT',
+        'END:VTIMEZONE',
+        'END:VCALENDAR'
+      ].join('\r\n'));
+    }
+
+    const summer = ICAL.Time.fromDateTimeString('2026-07-01T12:00:00');
+    const winter = ICAL.Time.fromDateTimeString('2026-12-01T12:00:00');
+    const future = ICAL.Time.fromDateTimeString('2130-07-01T12:00:00');
+
+    test('reuse leaves each calendar and its mutable transitions independent', function() {
+      const first = calendar();
+      const second = calendar();
+      const a = first.getTimeZoneByID('Test/Shared');
+      const b = second.getTimeZoneByID('Test/Shared');
+      const original = first.toString();
+      assert.notStrictEqual(a, b);
+      assert.equal(a.utcOffset(summer), 7200);
+      assert.equal(b.utcOffset(winter), 3600);
+      // A cache hit resolves offsets without hydrating any observances.
+      assert.equal(b.component._hydratedComponentCount, 0);
+      const table = a.changes;
+      table.forEach(change => { change.utcOffset = 0; });
+      table.length = 0;
+      assert.equal(b.utcOffset(summer), 7200);
+      assert.equal(b.utcOffset(future), 7200);
+      assert.equal(a.utcOffset(summer), 7200);
+      assert.equal(first.toString(), original);
+      assert.equal(second.toString(), original);
+    });
+
+    test('interleaved definitions and expansion years can each be reused', function() {
+      const first = calendar().getTimeZoneByID('Test/Shared');
+      const other = calendar('+0300').getTimeZoneByID('Test/Shared');
+      assert.equal(first.utcOffset(summer), 7200);
+      assert.equal(other.utcOffset(summer), 10800);
+      assert.equal(other.utcOffset(future), 10800);
+      const again = calendar().getTimeZoneByID('Test/Shared');
+      assert.equal(again.utcOffset(summer), 7200);
+      assert.equal(again.component._hydratedComponentCount, 0);
+    });
+
+    test('wrapped zones preserve enumerable and assignable changes', function() {
+      const zone = new Proxy(calendar().getTimeZoneByID('Test/Shared'), {});
+      const peer = calendar().getTimeZoneByID('Test/Shared');
+      zone.utcOffset(summer);
+      peer.utcOffset(summer);
+      assert.include(Object.keys(zone), 'changes');
+      const replacement = [];
+      zone.changes = replacement;
+      assert.strictEqual(zone.changes, replacement);
+      assert.equal(peer.utcOffset(summer), 7200);
+      assert.equal(zone.utcOffset(summer), 7200);
+    });
+
+    test('uses the ordinary expansion when weak references are unavailable', function() {
+      const weakRef = globalThis.WeakRef;
+      try {
+        globalThis.WeakRef = undefined;
+        const zone = calendar().getTimeZoneByID('Test/Shared');
+        assert.equal(zone.utcOffset(summer), 7200);
+        assert.isAbove(zone.component._hydratedComponentCount, 0);
+      } finally {
+        globalThis.WeakRef = weakRef;
+      }
+    });
+
+    test('expansion preserves UTC UNTIL on both cache hits and misses', function() {
+      const data = calendar().toString().replaceAll('FREQ=YEARLY;', 'FREQ=YEARLY;UNTIL=20501231T230000Z;');
+      for (let i = 0; i < 2; i++) {
+        const zone = ICAL.Component.fromString(data).getTimeZoneByID('Test/Shared');
+        assert.equal(zone.utcOffset(summer), 7200);
+        const observance = zone.component.getFirstSubcomponent('standard');
+        assert.equal(observance.getFirstPropertyValue('rrule').until.toICALString(), '20501231T230000Z');
+      }
+    });
+
+    test('uses the current expansion limit', function() {
+      const limit = ICAL.Timezone.MAX_CHANGES;
+      try {
+        const full = calendar().getTimeZoneByID('Test/Shared');
+        full.utcOffset(summer);
+        ICAL.Timezone.MAX_CHANGES = 2;
+        const limited = calendar().getTimeZoneByID('Test/Shared');
+        limited.utcOffset(summer);
+        assert.isBelow(limited.changes.length, full.changes.length);
+      } finally {
+        ICAL.Timezone.MAX_CHANGES = limit;
+      }
+    });
+
+    test('same TZID with different rules or edited observances', function() {
+      const original = calendar().getTimeZoneByID('Test/Shared');
+      assert.equal(original.utcOffset(summer), 7200);
+      const other = calendar('+0300').getTimeZoneByID('Test/Shared');
+      assert.equal(other.utcOffset(summer), 10800);
+
+      // Editing a hydrated value does not update the raw jCal definition.
+      const edited = calendar('+0300').getTimeZoneByID('Test/Shared');
+      const dst = edited.component.getFirstSubcomponent('daylight');
+      dst.getFirstPropertyValue('tzoffsetto').hours = 4;
+      assert.equal(edited.utcOffset(summer), 14400);
+      assert.equal(other.utcOffset(summer), 10800);
+      assert.equal(original.utcOffset(future), 7200);
+    });
+  });
+
   suite('#_expandComponent limits', function() {
     function makeTimezone(rrule) {
       return new ICAL.Timezone(ICAL.Component.fromString([
