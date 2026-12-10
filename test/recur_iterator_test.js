@@ -1308,6 +1308,39 @@ suite('recur_iterator', function() {
         ]
       });
 
+      test('unsatisfiable BYWEEKNO=0 stops after one 400-year cycle and bounds week cache', function() {
+        let recur = new ICAL.Recur({
+          freq: 'YEARLY',
+          parts: {
+            BYWEEKNO: [0],
+            BYDAY: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+          }
+        });
+        let iter = recur.iterator(ICAL.Time.fromDateTimeString('2025-01-01T00:00:00Z'));
+        assert.isNull(iter.next());
+        assert.isTrue(iter.completed);
+        assert.equal(iter.last.year, 2425);
+        assert.isAtMost(ICAL.Time._wnCacheSize, ICAL.Time._maxWnCacheSize);
+      });
+
+      test('yearly init crosses from Julian leap rules into Gregorian calendar', function() {
+        let recur = ICAL.Recur.fromString('FREQ=YEARLY;INTERVAL=4;BYYEARDAY=359;BYDAY=-1TH');
+        let iter = recur.iterator(ICAL.Time.fromDateTimeString('0100-01-01T00:00:00Z'));
+        assert.equal(iter.next().toString(), '1800-12-25T00:00:00Z');
+
+        let feb29 = ICAL.Recur.fromString('FREQ=YEARLY;BYMONTH=2;BYDAY=5SU');
+        let feb29Iter = feb29.iterator(ICAL.Time.fromDateTimeString('1700-01-01T00:00:00Z'));
+        assert.equal(feb29Iter.next().toString(), '1728-02-29T00:00:00Z');
+      });
+
+      test('weekNumber does not collide when week start is omitted', function() {
+        let july = ICAL.Time.fromDateString('2025-07-03');
+        let jan = ICAL.Time.fromDateString('2025-01-02');
+        assert.equal(july.weekNumber(), 27);
+        assert.equal(jan.weekNumber(), 1);
+        assert.equal(july.weekNumber(), 27);
+      });
+
       //yearly, byDay,byMonthday
       testRRULE('FREQ=YEARLY;BYDAY=+1MO;BYMONTHDAY=7', {
         dtStart: '2015-01-01T08:00:00',
