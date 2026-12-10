@@ -2048,6 +2048,120 @@ suite('recur_iterator', function() {
           assert.equal(resumed.next().toString(), expected);
         }
       });
+
+      test('dense yearly rule with sub-day parts selects positions directly', function() {
+        let range = (n) => Array.from({ length: n }, (_, i) => i).join(',');
+        let recur = ICAL.Recur.fromString(
+          'FREQ=YEARLY;BYDAY=SU,MO,TU,WE,TH,FR,SA' +
+          ';BYHOUR=' + range(24) +
+          ';BYMINUTE=' + range(60) +
+          ';BYSECOND=' + range(60) +
+          ';BYSETPOS=1,2,-2,-1'
+        );
+        let iterator = recur.iterator(ICAL.Time.fromDateTimeString('2025-01-01T00:00:00Z'));
+
+        assert.equal(iterator.next().toString(), '2025-01-01T00:00:00Z');
+        assert.equal(iterator.next().toString(), '2025-01-01T00:00:01Z');
+        assert.equal(iterator.next().toString(), '2025-12-31T23:59:58Z');
+        assert.equal(iterator.next().toString(), '2025-12-31T23:59:59Z');
+
+        let resumed = new ICAL.RecurIterator(iterator.toJSON());
+        assert.equal(resumed.next().toString(), '2026-01-01T00:00:00Z');
+        assert.equal(resumed.next().toString(), '2026-01-01T00:00:01Z');
+      });
+
+      testRRULE('FREQ=YEARLY;BYMONTH=3;BYDAY=MO,1MO,-5MO;BYHOUR=9,17;BYSETPOS=-1', {
+        dtStart: '2025-03-31T00:00:00Z',
+        dates: [
+          '2025-03-31T17:00:00Z',
+          '2026-03-30T17:00:00Z'
+        ]
+      });
+
+      testRRULE('FREQ=WEEKLY;WKST=MO;BYMONTH=1;BYDAY=MO,WE;BYHOUR=9,17;BYSETPOS=1,2,3', {
+        dtStart: '2025-01-01T09:00:00Z',
+        dates: [
+          '2025-01-01T09:00:00Z',
+          '2025-01-01T17:00:00Z',
+          '2025-01-06T09:00:00Z',
+          '2025-01-06T17:00:00Z'
+        ]
+      });
+
+      testRRULE('FREQ=MINUTELY;BYSECOND=0,60;BYSETPOS=1,2', {
+        dtStart: '2025-01-01T00:00:00Z',
+        dates: [
+          '2025-01-01T00:00:00Z',
+          '2025-01-01T00:01:00Z',
+          '2025-01-01T00:02:00Z'
+        ]
+      });
+
+      test('preserves saved iterator whose inner rule still includes BYHOUR', function() {
+        let dtstart = ICAL.Time.fromString('2025-01-01T00:00:00Z');
+        let inner = ICAL.Recur.fromString('FREQ=DAILY;BYHOUR=9,17').iterator(dtstart);
+        let first = inner.next().clone();
+        let resumed = new ICAL.RecurIterator({
+          initialized: true,
+          rule: ICAL.Recur.fromString('FREQ=DAILY;BYHOUR=9,17;BYSETPOS=1,2').toJSON(),
+          dtstart: dtstart.toJSON(),
+          last: first.toJSON(),
+          occurrence_number: 1,
+          setpos_iterator: inner.toJSON(),
+          setpos_buffer: [],
+          setpos_pending: null
+        });
+        assert.equal(resumed.next().toString(), '2025-01-01T17:00:00Z');
+        assert.equal(resumed.next().toString(), '2025-01-02T09:00:00Z');
+      });
+
+      test('does not duplicate DST spring-forward instant with BYSETPOS', async function() {
+        let icsData = await testSupport.loadSample('timezones/America/New_York.ics');
+        let vcal = new ICAL.Component(ICAL.parse(icsData));
+        let zone = new ICAL.Timezone(vcal.getFirstSubcomponent('vtimezone'));
+        let recur = ICAL.Recur.fromString('FREQ=DAILY;BYHOUR=1,2;BYSETPOS=1,2');
+        let iterator = recur.iterator(new ICAL.Time({ year: 2025, month: 3, day: 9, hour: 0 }, zone));
+        assert.equal(iterator.next().toString(), '2025-03-09T01:00:00');
+        assert.equal(iterator.next().toString(), '2025-03-10T01:00:00');
+      });
+
+      testRRULE('FREQ=MONTHLY;BYMONTHDAY=1,15;BYHOUR=9,17;BYMINUTE=0,30;BYSETPOS=1,4,5,-1', {
+        dtStart: '2025-01-01T10:00:00Z',
+        dates: [
+          '2025-01-01T17:30:00Z',
+          '2025-01-15T09:00:00Z',
+          '2025-01-15T17:30:00Z',
+          '2025-02-01T09:00:00Z'
+        ]
+      });
+
+      testRRULE('FREQ=HOURLY;BYMINUTE=0,15;BYSECOND=10,40;BYSETPOS=2,-1', {
+        dtStart: '2025-01-01T09:00:00Z',
+        dates: [
+          '2025-01-01T09:00:40Z',
+          '2025-01-01T09:15:40Z',
+          '2025-01-01T10:00:40Z',
+          '2025-01-01T10:15:40Z'
+        ]
+      });
+
+      testRRULE('FREQ=MINUTELY;BYSECOND=5,25,45;BYSETPOS=-2', {
+        dtStart: '2025-01-01T09:00:00Z',
+        dates: [
+          '2025-01-01T09:00:25Z',
+          '2025-01-01T09:01:25Z'
+        ]
+      });
+
+      testRRULE('FREQ=DAILY;BYHOUR=17,9;BYSETPOS=1,-1', {
+        dtStart: '2025-01-01T00:00:00Z',
+        dates: [
+          '2025-01-01T17:00:00Z',
+          '2025-01-01T09:00:00Z',
+          '2025-01-02T17:00:00Z',
+          '2025-01-02T09:00:00Z'
+        ]
+      });
     });
   });
 });
