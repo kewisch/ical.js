@@ -402,6 +402,22 @@ suite('recur_expansion', function() {
 
   });
 
+  test('honor matching EXDATEs after dates outside the weekly rule', function() {
+    let component = ICAL.Component.fromString([
+      'BEGIN:VEVENT',
+      'DTSTART:20260105T090000Z',
+      'RRULE:FREQ=WEEKLY;COUNT=4',
+      'EXDATE:20260106T090000Z,20260107T090000Z',
+      'EXDATE:20260112T090000Z,20260119T090000Z',
+      'END:VEVENT'
+    ].join('\r\n'));
+    let expansion = new ICAL.Event(component).iterator();
+
+    assert.equal(expansion.next().toICALString(), '20260105T090000Z');
+    assert.equal(expansion.next().toICALString(), '20260126T090000Z');
+    assert.notOk(expansion.next());
+  });
+
   suite('EXDATE and DTSTART have different value type', function() {
     createSubject('rdate_exdate.ics');
     test('Compare EXDATE;VALUE=DATE and DTSTART;VALUE=DATE-TIME', function() {
