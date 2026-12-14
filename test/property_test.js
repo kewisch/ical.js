@@ -227,6 +227,20 @@ suite('Property', function() {
     );
   });
 
+  test('#setParameter stores lowercase names like parse', function() {
+    let subject = new ICAL.Property('attendee');
+
+    subject.setParameter('CN', 'Jane');
+    subject.setValue('mailto:j@example.com');
+
+    assert.equal(subject.getParameter('cn'), 'Jane');
+    assert.equal(subject.getParameter('CN'), 'Jane');
+    assert.deepEqual(subject.jCal[1], { cn: 'Jane' });
+
+    subject.removeParameter('CN');
+    assert.equal(subject.getParameter('cn'), undefined);
+  });
+
   test('#setMultiValueParameterByString', function() {
     let subject = new ICAL.Property(
       fixtures.withParams
