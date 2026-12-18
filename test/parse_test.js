@@ -313,6 +313,14 @@ suite('parserv2', function() {
 
       assert.deepEqual(unfold(input), expected);
     });
+
+    test('unfold with a non-breaking space', function() {
+      // Some producers fold with U+00A0 instead of a space or tab.
+      let input = 'foo\r\n\u00A0bar';
+      let expected = ['foobar'];
+
+      assert.deepEqual(unfold(input), expected);
+    });
   });
 
   suite('embedded timezones', function() {
