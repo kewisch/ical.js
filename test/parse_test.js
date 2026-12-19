@@ -158,6 +158,30 @@ suite('parserv2', function() {
         }
       });
 
+      test('does not merge events across malformed boundaries with a spaced equals sign', function() {
+        for (let previous of [[], [badLine]]) {
+          let text = [
+            'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:first', ...previous,
+            'END = VEVENT', 'BEGIN = VEVENT', 'UID:second', 'END:VEVENT', 'END:VCALENDAR'
+          ].join('\r\n');
+          let errors = [];
+          assert.throws(() => subject(text, {
+            onPropertyError(error, line) { errors.push(line); }
+          }), subject.ParserError);
+          assert.deepEqual(errors, previous);
+        }
+      });
+
+      test('skips prose with a spaced equals sign while recovering', function() {
+        let text = [
+          'BEGIN:VCALENDAR', 'BEGIN:VEVENT', badLine, 'End = 18:00":mailto:guest@example.com',
+          'SUMMARY:Still available', 'END:VEVENT', 'END:VCALENDAR'
+        ].join('\r\n');
+        let parsed = new ICAL.Component(subject(text, { onPropertyError() {} }));
+        let event = parsed.getFirstSubcomponent('vevent');
+        assert.deepEqual(event.getAllProperties().map(property => property.name), ['summary']);
+      });
+
       test('resumes at custom and grouped properties with similar names', function() {
         let input = [
           'BEGIN:VCARD', 'VERSION:4.0', badLine, 'BEGIN-NOTE:one', 'END.EMAIL:a@example.com',
