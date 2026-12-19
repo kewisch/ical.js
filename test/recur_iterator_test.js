@@ -1299,13 +1299,89 @@ suite('recur_iterator', function() {
         ]
       });
 
-      //yearly, byweekNo, byDay, week 53 ending in January
+      //yearly, byweekNo 53, byDay, week 53 ending in January
       testRRULE('FREQ=YEARLY;BYWEEKNO=53;BYDAY=FR', {
         dates: [
           '2021-01-01T09:00:00',
           '2027-01-01T09:00:00',
           '2032-12-31T09:00:00'
         ]
+      });
+
+      //yearly, byweekNo, byMonth, byDay (month-straddling week 1)
+      testRRULE('FREQ=YEARLY;BYWEEKNO=1;BYMONTH=1;BYDAY=MO,TU,WE,TH,FR', {
+        dtStart: '2019-12-30T09:00:00',
+        dates: [
+          '2020-01-01T09:00:00',
+          '2020-01-02T09:00:00',
+          '2020-01-03T09:00:00',
+          '2021-01-04T09:00:00',
+          '2021-01-05T09:00:00',
+          '2021-01-06T09:00:00'
+        ]
+      });
+
+      //yearly, byweekNo 1, byMonth 12, byDay (week 1 starting in December)
+      testRRULE('FREQ=YEARLY;BYWEEKNO=1;BYMONTH=12;BYDAY=MO', {
+        dtStart: '2025-01-01T09:00:00',
+        dates: [
+          '2025-12-29T09:00:00',
+          '2029-12-31T09:00:00',
+          '2030-12-30T09:00:00'
+        ]
+      });
+
+      //yearly, byweekNo 52, byMonth 12, byDay
+      testRRULE('FREQ=YEARLY;BYWEEKNO=52;BYMONTH=12;BYDAY=FR', {
+        dtStart: '2020-01-01T09:00:00',
+        dates: [
+          '2020-12-25T09:00:00',
+          '2021-12-31T09:00:00',
+          '2022-12-30T09:00:00',
+          '2023-12-29T09:00:00'
+        ]
+      });
+
+      //yearly, byweekNo 53, byMonth 1, byDay (week 53 ending in January)
+      testRRULE('FREQ=YEARLY;BYWEEKNO=53;BYMONTH=1;BYDAY=FR', {
+        dtStart: '2020-01-01T09:00:00',
+        dates: [
+          '2021-01-01T09:00:00',
+          '2027-01-01T09:00:00',
+          '2038-01-01T09:00:00'
+        ]
+      });
+
+      //yearly, negative byweekNo, byMonth, byDay
+      testRRULE('FREQ=YEARLY;BYWEEKNO=-1;BYMONTH=12;BYDAY=MO', {
+        dtStart: '2024-01-01T09:00:00',
+        dates: [
+          '2024-12-23T09:00:00',
+          '2025-12-22T09:00:00',
+          '2026-12-28T09:00:00',
+          '2027-12-27T09:00:00'
+        ]
+      });
+
+      //yearly, byweekNo 5, byMonth 1, byDay (month-straddling week excludes February)
+      testRRULE('FREQ=YEARLY;BYWEEKNO=5;BYMONTH=1;BYDAY=MO,TU,WE,TH,FR,SA,SU', {
+        dtStart: '2020-01-01T09:00:00',
+        dates: [
+          '2020-01-27T09:00:00',
+          '2020-01-28T09:00:00',
+          '2020-01-29T09:00:00',
+          '2020-01-30T09:00:00',
+          '2020-01-31T09:00:00',
+          '2022-01-31T09:00:00',
+          '2023-01-30T09:00:00',
+          '2023-01-31T09:00:00'
+        ]
+      });
+
+      //yearly, disjoint byweekNo and byMonth produces no occurrences
+      testRRULE('FREQ=YEARLY;BYWEEKNO=20;BYMONTH=1;BYDAY=MO;UNTIL=20250101T000000Z', {
+        dtStart: '2020-01-01T09:00:00',
+        noInstance: true
       });
 
       //yearly, byDay,byMonthday
