@@ -52,7 +52,7 @@
       "typescript": "^6.0.3"
     },
     "minimatch": "^11.0.3",
-    "glob": "^14.0.3"
+    "glob": "^14.0.9"
   },
   "license": "MPL-2.0",
   "engine": {
