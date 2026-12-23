@@ -559,5 +559,29 @@ suite('recur_expansion', function() {
 
       assert.lengthOf(expansion.ruleDates, 2);
     });
+
+    test('multiple RRULEs sharing an excluded date', function() {
+      let component = ICAL.Component.fromString([
+        'BEGIN:VEVENT',
+        'DTSTART:20170301T100000',
+        'RRULE:FREQ=WEEKLY;BYDAY=TH;COUNT=3',
+        'RRULE:FREQ=MONTHLY;BYMONTHDAY=2;COUNT=2',
+        'EXDATE:20170302T100000',
+        'END:VEVENT'
+      ].join('\r\n'));
+      let expansion = new ICAL.RecurExpansion({
+        component: component,
+        dtstart: component.getFirstPropertyValue('dtstart')
+      });
+
+      let dates = [], next;
+      while ((next = expansion.next())) {
+        dates.push(next.toString());
+      }
+      assert.deepEqual(dates, [
+        '2017-03-01T10:00:00',
+        '2017-03-09T10:00:00'
+      ]);
+    });
   });
 });
