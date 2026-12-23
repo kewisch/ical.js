@@ -265,19 +265,121 @@ suite('recur_expansion', function() {
     });
   });
 
+  function remainingDates(expansion) {
+    let dates = [];
+    let next;
+    while (dates.length < 10 && (next = expansion.next())) {
+      dates.push(next.toICALString());
+    }
+    assert.isTrue(expansion.complete);
+    return dates;
+  }
+
+  suite('DTSTART and RRULE (#294)', function() {
+    function event(rule, ...properties) {
+      return new ICAL.Event(ICAL.Component.fromString([
+        'BEGIN:VEVENT',
+        'DTSTART:20170301T100000',
+        'RRULE:' + rule,
+        ...properties,
+        'END:VEVENT'
+      ].join('\r\n')));
+    }
+
+    test('include Wednesday before the first Thursday', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH').iterator();
+      assert.equal(expansion.next().toICALString(), '20170301T100000');
+      assert.equal(expansion.next().toICALString(), '20170302T100000');
+      assert.equal(expansion.next().toICALString(), '20170309T100000');
+    });
+
+    test('count DTSTART once when the rule already includes it', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=MO,WE;COUNT=2').iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170301T100000', '20170306T100000']);
+    });
+
+    test('COUNT=1 includes only DTSTART', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH;COUNT=1').iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170301T100000']);
+    });
+
+    test('count DTSTART even when excluded by EXDATE', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH;COUNT=3', 'EXDATE:20170301T100000').iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170302T100000', '20170309T100000']);
+    });
+
+    test('exclude DTSTART after an earlier RDATE and an unused EXDATE', function() {
+      let expansion = event(
+        'FREQ=WEEKLY;BYDAY=TH;COUNT=2',
+        'RDATE:20170227T100000',
+        'EXDATE;VALUE=DATE:20170228,20170301'
+      ).iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170227T100000', '20170302T100000']);
+    });
+
+    test('count a shared DTSTART for each rule and return it once', function() {
+      let expansion = event(
+        'FREQ=WEEKLY;BYDAY=TH;COUNT=2',
+        'RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=2'
+      ).iterator();
+      assert.deepEqual(remainingDates(expansion), [
+        '20170301T100000', '20170302T100000', '20170303T100000'
+      ]);
+    });
+
+    test('return DTSTART once when both rules match it', function() {
+      let expansion = event(
+        'FREQ=WEEKLY;BYDAY=WE,TH;COUNT=2',
+        'RRULE:FREQ=WEEKLY;BYDAY=WE,FR;COUNT=2'
+      ).iterator();
+      assert.deepEqual(remainingDates(expansion), [
+        '20170301T100000', '20170302T100000', '20170303T100000'
+      ]);
+    });
+
+    test('merge DTSTART with earlier and later RDATEs in order', function() {
+      let expansion = event(
+        'FREQ=WEEKLY;BYDAY=TH;COUNT=2',
+        'RDATE:20170228T100000,20170305T100000'
+      ).iterator();
+      assert.deepEqual(remainingDates(expansion), [
+        '20170228T100000', '20170301T100000', '20170302T100000', '20170305T100000'
+      ]);
+    });
+
+    test('count DTSTART once when also supplied by RDATE', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH;COUNT=2', 'RDATE:20170301T100000').iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170301T100000', '20170302T100000']);
+    });
+
+    test('include DTSTART when UNTIL precedes the first rule match', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH;UNTIL=20170301T100000').iterator();
+      assert.deepEqual(remainingDates(expansion), ['20170301T100000']);
+    });
+
+    test('respect UNTIL before DTSTART', function() {
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH;UNTIL=20170228T100000').iterator();
+      assert.deepEqual(remainingDates(expansion), []);
+    });
+
+    test('resume before and after each occurrence', function() {
+      let expansion = event('FREQ=MONTHLY;BYMONTHDAY=15;COUNT=3').iterator();
+      for (let date of ['20170301T100000', '20170315T100000', '20170415T100000']) {
+        expansion = new ICAL.RecurExpansion(JSON.parse(JSON.stringify(expansion)));
+        assert.equal(expansion.next().toICALString(), date);
+      }
+      assert.deepEqual(remainingDates(new ICAL.RecurExpansion(expansion.toJSON())), []);
+    });
+
+    test('a custom start time does not add an occurrence', function() {
+      let start = ICAL.Time.fromString('2017-03-08T10:00:00');
+      let expansion = event('FREQ=WEEKLY;BYDAY=TH').iterator(start);
+      assert.equal(expansion.next().toICALString(), '20170309T100000');
+    });
+  });
 
   suite('overlapping RDATE and RRULE', function() {
     createSubject('recur_duplicate_dates.ics');
-
-    function remainingDates(expansion) {
-      let dates = [];
-      let next;
-      while (dates.length < 10 && (next = expansion.next())) {
-        dates.push(next.toICALString());
-      }
-      assert.isTrue(expansion.complete);
-      return dates;
-    }
 
     test('emit matching first and last occurrences once', function() {
       assert.deepEqual(remainingDates(primary.iterator()), [
