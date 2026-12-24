@@ -144,6 +144,47 @@ suite('ical/period', function() {
 
   });
 
+  suite('#getDuration', function() {
+    const tzid = 'America/New_York';
+    testSupport.useTimezones(tzid);
+
+    function localPeriod(interval) {
+      return ICAL.Property.fromString(
+        'RDATE;VALUE=PERIOD;TZID=' + tzid + ':' + interval
+      ).getFirstValue();
+    }
+
+    for (const [label, interval, seconds] of [
+      ['across the spring clock change', '20250309T013000/20250309T033000', 3600],
+      ['across the fall clock change', '20251102T003000/20251102T023000', 10800],
+      ['across a day and the spring clock change', '20250308T013000/20250309T043000', 93600],
+      ['without an offset change', '20250310T013000/20250310T033000', 7200],
+    ]) {
+      test('uses elapsed time ' + label, function() {
+        const period = localPeriod(interval);
+        assert.equal(period.start.zone.tzid, tzid);
+        assert.equal(period.end.zone.tzid, tzid);
+        assert.equal(period.getDuration().toSeconds(), seconds);
+      });
+    }
+
+    test('keeps floating times relative to their wall clock', function() {
+      const period = ICAL.Period.fromString('2025-03-09T01:30:00/2025-03-09T03:30:00');
+      assert.equal(period.getDuration().toSeconds(), 7200);
+    });
+
+    test('keeps exact UTC durations', function() {
+      const period = ICAL.Period.fromString('2025-03-09T06:30:00Z/2025-03-09T07:30:00Z');
+      assert.equal(period.getDuration().toSeconds(), 3600);
+    });
+
+    test('preserves an explicitly supplied nominal duration', function() {
+      const period = localPeriod('20250308T013000/P1D');
+      assert.strictEqual(period.getDuration(), period.duration);
+      assert.equal(period.getDuration().toString(), 'P1D');
+    });
+  });
+
   suite('#fromData', function() {
     test('valid start,end', function() {
       let subject = ICAL.Period.fromData({
