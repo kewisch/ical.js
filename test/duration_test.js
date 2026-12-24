@@ -161,7 +161,7 @@ suite('ical/duration', function() {
       days: 15,
       hours: 5,
       seconds: 20
-    }, "P15DT5H20S");
+    });
 
     verify('-P0DT0H30M0S', {
       isNegative: true,
