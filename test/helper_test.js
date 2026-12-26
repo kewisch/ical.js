@@ -64,6 +64,20 @@ suite('ICAL.helpers', function() {
     });
   });
 
+  suite('#unescapedIndexOf', function() {
+    let subject = ICAL.helpers.unescapedIndexOf;
+
+    test('skips escaped delimiter', function() {
+      assert.equal(subject('a\\;b;c', ';', 0), 4);
+      assert.equal(subject('a\\;b', ';', 0), -1);
+    });
+
+    test('escaped backslash does not escape the delimiter', function() {
+      assert.equal(subject('a\\\\;b', ';', 0), 3);
+      assert.equal(subject('a\\\\\\;b;c', ';', 0), 6);
+    });
+  });
+
   suite('#pad2', function() {
     let subject = ICAL.helpers.pad2;
 

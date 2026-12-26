@@ -227,6 +227,16 @@ suite('parserv2', function() {
       );
     });
 
+    test('with escaped backslash before a structured value separator', function() {
+      let n = ICAL.Property.fromString('N:C:\\\\;Foo\\;Bar', ICAL.design.components.vcard);
+      assert.deepEqual(n.getValues(), [['C:\\', 'Foo;Bar']]);
+    });
+
+    test('with escaped backslash before a multi value separator', function() {
+      let cats = ICAL.Property.fromString('CATEGORIES:a\\\\,b\\,c');
+      assert.deepEqual(cats.getValues(), ['a\\', 'b,c']);
+    });
+
     test('with quoted multi-value parameter', function() {
       let attendee = ICAL.Property.fromString(
         'ATTENDEE;MEMBER=' +
