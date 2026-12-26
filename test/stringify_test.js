@@ -50,6 +50,43 @@ suite('ICAL.stringify', function() {
     });
   });
 
+  suite('property value escaping (#173)', function() {
+    function testRoundtrip(designSet, property, expected) {
+      test(designSet.name + ' ' + expected, function() {
+        let line = ICAL.stringify.property(property, designSet);
+        assert.equal(line, expected);
+        assert.deepEqual(ICAL.parse.property(line, designSet), property);
+      });
+    }
+
+    let { vcard, vcard3, icalendar } = ICAL.design;
+    let text = 'a;b,c\\d\ne';
+    testRoundtrip(vcard, ['note', {}, 'text', text], 'NOTE:a;b\\,c\\\\d\\ne');
+    testRoundtrip(vcard3, ['note', {}, 'text', text], 'NOTE:a\\;b\\,c\\\\d\\ne');
+    testRoundtrip(icalendar, ['summary', {}, 'text', text], 'SUMMARY:a\\;b\\,c\\\\d\\ne');
+    testRoundtrip(vcard, ['nickname', {}, 'text', 'a;b', 'c,d'], 'NICKNAME:a;b,c\\,d');
+
+    testRoundtrip(vcard, ['n', {}, 'text', ['Doe', 'Jo', ['A;B', 'C,D'], '', '']],
+      'N:Doe;Jo;A\\;B,C\\,D;;');
+    testRoundtrip(vcard, ['adr', {}, 'text', ['', '', 'Main; West', 'Town', '', '', '']],
+      'ADR:;;Main\\; West;Town;;;');
+    testRoundtrip(vcard, ['org', {}, 'text', ['A;B', 'C']], 'ORG:A\\;B;C');
+    testRoundtrip(vcard, ['org', {}, 'text', 'A;B'], 'ORG:A\\;B');
+    testRoundtrip(vcard, ['org', {}, 'text', ['A\\', 'B']], 'ORG:A\\\\;B');
+    testRoundtrip(vcard, ['gender', {}, 'text', ['O', 'A;B']], 'GENDER:O;A\\;B');
+    testRoundtrip(vcard, ['clientpidmap', {}, 'text', ['1', 'urn:example:a;b']],
+      'CLIENTPIDMAP:1;urn:example:a\\;b');
+
+    testRoundtrip(vcard, ['geo', {}, 'uri', 'geo:1,2;u=3'], 'GEO:geo:1\\,2;u=3');
+    testRoundtrip(vcard, ['x-data', {}, 'unknown', 'a;b\\,c'], 'X-DATA:a;b\\,c');
+
+    test('vCard 4.0 accepts optional semicolon escapes in plain text', function() {
+      let property = ICAL.parse.property('NOTE:a\\;b\\Nc', vcard);
+      assert.equal(property[3], 'a;b\nc');
+      assert.equal(ICAL.stringify.property(property, vcard), 'NOTE:a;b\\nc');
+    });
+  });
+
   suite('stringify property', function() {
     test('no explicit default set', function() {
       let subject = new ICAL.Property('tz', new ICAL.Component('vcard'));
