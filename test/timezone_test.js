@@ -75,9 +75,19 @@ suite('timezone', function() {
     }
   });
 
-  // just after US DST
+  // At the start of the US DST gap, use the offset before the change.
   sanityCheckSuite({
     time: { year: 2012, month: 3, day: 11, hour: 2 },
+    offsets: {
+      'America/Los_Angeles': -8,
+      'America/Denver': -7,
+      'America/New_York': -5
+    }
+  });
+
+  // just after the US DST gap
+  sanityCheckSuite({
+    time: { year: 2012, month: 3, day: 11, hour: 3 },
     offsets: {
       'America/Los_Angeles': -7,
       'America/Denver': -6,
@@ -434,6 +444,40 @@ END:VTIMEZONE`));
   });
 
   suite('#utcOffset', function() {
+    function toUtc(zone, str) {
+      let local = ICAL.Time.fromString(str);
+      local.zone = zone;
+      return local.convertToZone(ICAL.Timezone.utcTimezone).toString();
+    }
+
+    timezoneTest('America/New_York', 'skipped local times (RFC 5545 section 3.3.5)', function() {
+      assert.equal(toUtc(timezone, '2007-03-11T02:00:00'), '2007-03-11T07:00:00Z');
+      assert.equal(toUtc(timezone, '2007-03-11T02:30:00'), '2007-03-11T07:30:00Z');
+      assert.equal(toUtc(timezone, '2007-03-11T03:00:00'), '2007-03-11T07:00:00Z');
+    });
+
+    test('first observance skips half an hour', function() {
+      let zone = new ICAL.Timezone(ICAL.Component.fromString(`BEGIN:VTIMEZONE
+TZID:Test
+BEGIN:DAYLIGHT
+DTSTART:20261004T020000
+TZOFFSETFROM:+1030
+TZOFFSETTO:+1100
+END:DAYLIGHT
+END:VTIMEZONE`));
+
+      assert.equal(toUtc(zone, '2026-10-04T02:00:00'), '2026-10-03T15:30:00Z');
+      assert.equal(toUtc(zone, '2026-10-04T02:29:59'), '2026-10-03T15:59:59Z');
+      assert.equal(toUtc(zone, '2026-10-04T02:30:00'), '2026-10-03T15:30:00Z');
+    });
+
+    timezoneTest('America/New_York', 'both UTC occurrences of a repeated local time', function() {
+      for (let str of ['2007-11-04T05:30:00Z', '2007-11-04T06:30:00Z']) {
+        let utc = ICAL.Time.fromString(str);
+        assert.equal(utc.convertToZone(timezone).toString(), '2007-11-04T01:30:00');
+      }
+    });
+
     test('empty vtimezone', function() {
       let subject = new ICAL.Timezone({
         component: new ICAL.Component('vtimezone')
