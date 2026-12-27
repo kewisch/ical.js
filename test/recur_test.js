@@ -416,6 +416,24 @@ suite('recur', function() {
 
       assert.isNull(rec.getNextOccurrence(dtstart, recId));
     });
+
+    test('keeps the zone of the start time', function() {
+      let rec = ICAL.Recur.fromString('FREQ=DAILY;COUNT=5');
+      let dtstart = ICAL.Time.fromString('2026-01-05T10:00:00');
+      dtstart.zone = new ICAL.Timezone(new ICAL.Component(ICAL.parse([
+        'BEGIN:VTIMEZONE',
+        'TZID:Test/Zone',
+        'BEGIN:STANDARD',
+        'DTSTART:19700101T000000',
+        'TZOFFSETFROM:-0800',
+        'TZOFFSETTO:-0800',
+        'END:STANDARD',
+        'END:VTIMEZONE'
+      ].join('\r\n'))));
+      let next = rec.getNextOccurrence(dtstart, ICAL.Time.fromString('2026-01-06T17:00:00Z'));
+      assert.equal(next.zone.tzid, 'Test/Zone');
+      assert.equal(next.toString(), '2026-01-06T10:00:00');
+    });
   });
 
   suite('recur data types', function() {
