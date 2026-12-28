@@ -16,7 +16,7 @@ suite('ICAL.UtcOffset', function() {
     assert.equal(subject.toICALString(), "+0506");
   });
 
-  suite('#normalize', function() {
+  test('seconds are preserved', function() { let subject = ICAL.UtcOffset.fromString('+01:02:03'); assert.equal(subject.seconds, 3); assert.equal(subject.toSeconds(), 3723); assert.equal(subject.toString(), '+01:02:03'); assert.equal(ICAL.UtcOffset.fromSeconds(-3723).toString(), '-01:02:03'); }); suite('#normalize', function() {
     test('minute overflow', function() {
       assert.hasProperties(new ICAL.UtcOffset({
         minutes: 120
