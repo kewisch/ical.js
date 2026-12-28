@@ -700,6 +700,15 @@ suite('design', function() {
         assert.equal(fromICAL, 1.5);
         assert.equal(subject.toICAL(fromICAL), original);
       });
+
+      test('keeps small GEO coordinates in decimal notation', function() {
+        let line = 'GEO:0.0000001;-0.00000025';
+        assert.equal(ICAL.Property.fromString(line).toICALString(), line);
+      });
+
+      test('writes large floats without an exponent', function() {
+        assert.equal(subject.toICAL(1.23e21), '1230000000000000000000');
+      });
     });
 
     suite('integer', function() {
