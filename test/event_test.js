@@ -64,6 +64,20 @@ suite('ICAL.Event', function() {
 
   suite('changing timezones', function() {
 
+    test('export both event times with a timezone from the calendar', async function() {
+      let data = await testSupport.loadSample('timezones/America/Los_Angeles.ics');
+      let calendar = new ICAL.Component(ICAL.parse(data));
+      let zone = calendar.getTimeZoneByID('America/Los_Angeles');
+      let event = new ICAL.Event();
+      event.startDate = new ICAL.Time({ year: 2025, month: 7, day: 1, hour: 9 }, zone);
+      event.endDate = new ICAL.Time({ year: 2025, month: 7, day: 1, hour: 10 }, zone);
+      calendar.addSubcomponent(event.component);
+
+      let output = calendar.toString();
+      assert.include(output, 'DTSTART;TZID=America/Los_Angeles:20250701T090000');
+      assert.include(output, 'DTEND;TZID=America/Los_Angeles:20250701T100000');
+    });
+
     let dateFields = [
       ['startDate', 'dtstart'],
       ['endDate', 'dtend']

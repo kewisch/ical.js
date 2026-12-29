@@ -71,6 +71,39 @@ This file is not included in the distribution since it pulls in IANA timezones t
 regularly. See the github actions on building your own timezones during CI, or grab a recent build
 from main.
 
+### Exporting an event with a TZID
+
+To schedule a meeting from 9 to 10 a.m. in Los Angeles, pass the timezone to each `ICAL.Time`
+before assigning it to the event. The `startDate` and `endDate` setters write the `TZID` parameters.
+Changing `event.startDate.zone` afterwards won't update the parameter on `DTSTART`.
+
+Run this Node.js example in the directory where you saved
+[Los_Angeles.ics](samples/timezones/America/Los_Angeles.ics). The file contains the matching
+`VTIMEZONE` definition, which stays in the exported calendar.
+
+```javascript
+import { readFileSync } from "node:fs";
+import ICAL from "ical.js";
+
+const data = readFileSync("Los_Angeles.ics", "utf8");
+const calendar = new ICAL.Component(ICAL.parse(data));
+const zone = calendar.getTimeZoneByID("America/Los_Angeles");
+const event = new ICAL.Event();
+event.uid = "meeting@example.com";
+event.component.addPropertyWithValue("dtstamp", ICAL.Time.fromString("2025-06-01T12:00:00Z"));
+event.startDate = new ICAL.Time({ year: 2025, month: 7, day: 1, hour: 9 }, zone);
+event.endDate = new ICAL.Time({ year: 2025, month: 7, day: 1, hour: 10 }, zone);
+calendar.addSubcomponent(event.component);
+console.log(calendar.toString());
+```
+
+Look for these two lines in the exported event.
+
+```text
+DTSTART;TZID=America/Los_Angeles:20250701T090000
+DTEND;TZID=America/Los_Angeles:20250701T100000
+```
+
 ## Documentation
 
 For a few guides with code samples, please check out
