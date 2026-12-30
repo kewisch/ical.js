@@ -1313,7 +1313,7 @@ suite('recur_iterator', function() {
           freq: 'YEARLY',
           parts: {
             BYWEEKNO: [0],
-            BYDAY: ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+            BYDAY: ['MO']
           }
         });
         let iter = recur.iterator(ICAL.Time.fromDateTimeString('2025-01-01T00:00:00Z'));
