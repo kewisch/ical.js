@@ -336,6 +336,9 @@ suite('recur', function() {
     });
 
     verifyFail('BYDAY=ZA,FO1', /invalid BYDAY/);
+    verifyFail('FREQ=YEARLY;BYWEEKNO=0', /BYWEEKNO/);
+    verifyFail('FREQ=YEARLY;BYWEEKNO=+0', /BYWEEKNO/);
+    verifyFail('FREQ=YEARLY;BYWEEKNO=-0', /BYWEEKNO/);
 
     verify('UNTIL=20121012T101507', {
       until: {
