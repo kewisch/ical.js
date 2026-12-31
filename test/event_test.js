@@ -301,6 +301,79 @@ suite('ICAL.Event', function() {
       exceptions.forEach(subject.relateException, subject);
     });
 
+    suite('duration across a time zone transition', function() {
+      function recurringEvent(start, end) {
+        return new ICAL.Event(ICAL.Component.fromString([
+          'BEGIN:VEVENT',
+          'UID:dst@example.invalid',
+          'DTSTAMP:20250101T000000Z',
+          'DTSTART;TZID=America/New_York:' + start,
+          end,
+          'RRULE:FREQ=DAILY;COUNT=3',
+          'END:VEVENT'
+        ].join('\r\n')));
+      }
+
+      function occurrence(start, end, n = 2) {
+        let event = recurringEvent(start, end);
+        let iterator = event.iterator();
+        let next;
+        while (n--) {
+          next = iterator.next();
+        }
+        return event.getOccurrenceDetails(next);
+      }
+
+      test('keeps eight elapsed hours across spring forward', function() {
+        let { startDate, endDate } = occurrence(
+          '20250307T220000', 'DTEND;TZID=America/New_York:20250308T060000'
+        );
+        assert.equal(endDate.toICALString(), '20250309T070000');
+        assert.equal(endDate.toUnixTime() - startDate.toUnixTime(), 8 * 3600);
+        assert.strictEqual(endDate.zone, startDate.zone);
+      });
+
+      test('keeps eight elapsed hours across fall back', function() {
+        let { startDate, endDate } = occurrence(
+          '20251031T220000', 'DTEND;TZID=America/New_York:20251101T060000'
+        );
+        assert.equal(endDate.toICALString(), '20251102T050000');
+        assert.equal(endDate.toUnixTime() - startDate.toUnixTime(), 8 * 3600);
+      });
+
+      test('honors DTEND when the first occurrence spans the transition', function() {
+        let { endDate } = occurrence(
+          '20250308T220000', 'DTEND;TZID=America/New_York:20250309T060000', 1
+        );
+        assert.equal(endDate.toICALString(), '20250309T060000');
+      });
+
+      test('uses the exact duration of a range exception', function() {
+        let event = recurringEvent('20250307T220000', 'DURATION:P1D');
+        let exception = new ICAL.Event(ICAL.Component.fromString([
+          'BEGIN:VEVENT',
+          'UID:dst@example.invalid',
+          'DTSTAMP:20250101T000000Z',
+          'RECURRENCE-ID;RANGE=THISANDFUTURE;TZID=America/New_York:20250307T220000',
+          'DTSTART;TZID=America/New_York:20250307T210000',
+          'DTEND;TZID=America/New_York:20250308T050000',
+          'END:VEVENT'
+        ].join('\r\n')));
+        event.relateException(exception);
+        let iterator = event.iterator();
+        iterator.next();
+        let { startDate, endDate } = event.getOccurrenceDetails(iterator.next());
+        assert.equal(startDate.toICALString(), '20250308T210000');
+        assert.equal(endDate.toICALString(), '20250309T060000');
+      });
+
+      test('keeps a nominal day at the same local time', function() {
+        let { startDate, endDate } = occurrence('20250307T220000', 'DURATION:P1D');
+        assert.equal(endDate.toICALString(), '20250309T220000');
+        assert.equal(endDate.toUnixTime() - startDate.toUnixTime(), 23 * 3600);
+      });
+    });
+
     suite('RANGE=THISANDFUTURE', function() {
       test('starts earlier ends later', function() {
         let exception = rangeException(1);

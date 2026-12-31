@@ -271,6 +271,35 @@ suite('timezone', function() {
       }
     }
 
+    test('includes a January transition that falls in December UTC', function() {
+      let zone = new ICAL.Timezone(ICAL.Component.fromString([
+        'BEGIN:VTIMEZONE',
+        'TZID:Test/January',
+        'BEGIN:DAYLIGHT',
+        'DTSTART:20200101T000000',
+        'TZOFFSETFROM:+0100',
+        'TZOFFSETTO:+0200',
+        'RRULE:FREQ=YEARLY',
+        'END:DAYLIGHT',
+        'BEGIN:STANDARD',
+        'DTSTART:20200701T000000',
+        'TZOFFSETFROM:+0200',
+        'TZOFFSETTO:+0100',
+        'RRULE:FREQ=YEARLY',
+        'END:STANDARD',
+        'END:VTIMEZONE'
+      ].join('\r\n')));
+
+      // At the edge of cached coverage, local January 1 starts at 23:00 UTC.
+      zone.utcOffset(ICAL.Time.fromString('2025-03-01T12:00:00'));
+      let year = zone.expandedUntilYear;
+      let before = ICAL.Time.fromString(year + '-12-31T22:59:59Z');
+      let at = ICAL.Time.fromString(year + '-12-31T23:00:00Z');
+      assert.equal(before.convertToZone(zone).toString(), year + '-12-31T23:59:59');
+      assert.equal(at.convertToZone(zone).toString(), (year + 1) + '-01-01T01:00:00');
+      assert.equal(zone.expandedUntilYear, year);
+    });
+
     // UTC times within a few hours of a change used to be read as local time
     // when looking up the offset, see #847.
     timezoneTest('Europe/Berlin', 'convert date-time from utc across changes', function() {
