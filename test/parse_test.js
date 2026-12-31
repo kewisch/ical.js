@@ -165,6 +165,13 @@ suite('parserv2', function() {
   });
 
   suite('#_parseParameters', function() {
+    test('many parameters are parsed in linear time', function() {
+      this.timeout(4000);
+      let input = ';A=1'.repeat(500000) + ':v';
+      let result = subject._parseParameters(input, 0, ICAL.design.defaultSet);
+      assert.deepEqual(result[0], { a: '1' });
+    });
+
     test('with processed text', function() {
       let input = ';FOO=x\\na';
       let expected = {
