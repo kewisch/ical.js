@@ -210,6 +210,61 @@ suite('recur_iterator', function() {
         ]
       });
 
+      // BYHOUR limits an hourly rule to some of its intervals, it does not
+      // replace the interval.
+      testRRULE('FREQ=HOURLY;INTERVAL=2;BYHOUR=9,10,11,12,13,14,15,16,17', {
+        dates: [
+          '2026-01-05T09:00:00',
+          '2026-01-05T11:00:00',
+          '2026-01-05T13:00:00',
+          '2026-01-05T15:00:00',
+          '2026-01-05T17:00:00',
+          '2026-01-06T09:00:00'
+        ]
+      });
+      testRRULE('FREQ=HOURLY;INTERVAL=5;BYHOUR=10,23', {
+        dates: [
+          '2025-08-03T23:00:00',
+          '2025-08-05T10:00:00',
+          '2025-08-08T23:00:00',
+          '2025-08-10T10:00:00'
+        ]
+      });
+      testRRULE('FREQ=MINUTELY;INTERVAL=7;BYMINUTE=0,30;BYSECOND=5,10', {
+        dates: [
+          '2026-01-05T10:00:05',
+          '2026-01-05T10:00:10',
+          '2026-01-05T13:30:05',
+          '2026-01-05T13:30:10'
+        ]
+      });
+      testRRULE('FREQ=SECONDLY;INTERVAL=25;BYSECOND=0,30', {
+        dates: [
+          '2026-01-05T10:00:00',
+          '2026-01-05T10:02:30',
+          '2026-01-05T10:05:00'
+        ]
+      });
+
+      // Start before the first of the hours, and list them out of order
+      testRRULE('FREQ=HOURLY;BYHOUR=14,10', {
+        dates: [
+          '2026-01-05T09:00:00',
+          '2026-01-05T10:00:00',
+          '2026-01-05T14:00:00',
+          '2026-01-06T10:00:00'
+        ]
+      });
+
+      // Invalid rule. Every 24 hours from 10:00 never gets to 09:00.
+      testRRULE('FREQ=HOURLY;INTERVAL=24;BYHOUR=9', {
+        dtStart: '2026-01-05T10:00:00',
+        max: 5,
+        dates: [
+          '2026-01-05T10:00:00'
+        ]
+      });
+
       // Invalid rule. February never has a 30th, so stop rather than looking
       // for one for ever.
       testRRULE('FREQ=HOURLY;BYMONTH=2;BYMONTHDAY=30', {
